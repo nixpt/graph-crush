@@ -1,0 +1,39 @@
+import graph { graph_new, graph_add_edge, graph_topo_sort, graph_reachable, graph_shortest_path, graph_to_mermaid, graph_to_dot }
+import crush_test { suite_new, suite_test, suite_run, assert_eq, assert_true, assert_false, assert_contains }
+
+fn main() {
+    let s = suite_new("graph.crush", "tests/test_graph.crush")
+
+    suite_test(s, "topological sort, reachability, and shortest path", || {
+        let g = graph_new()
+        graph_add_edge(g, "facet", "polish")
+        graph_add_edge(g, "crush_test", "toml")
+        graph_add_edge(g, "toml", "app")
+        graph_add_edge(g, "polish", "app")
+        let topo = graph_topo_sort(g)
+        assert_true(topo.ok, "DAG has no cycle")
+        assert_eq(len(topo.order), 5, "all 5 nodes ordered")
+        assert_eq(topo.order[4], "app", "app is last")
+
+        let reach = graph_reachable(g, "crush_test")
+        assert_eq(reach, ["crush_test", "toml", "app"], "BFS reachable")
+
+        let sp = graph_shortest_path(g, "crush_test", "app")
+        assert_true(sp.found, "path found")
+        assert_eq(sp.path, ["crush_test", "toml", "app"], "shortest path")
+    })
+
+    suite_test(s, "cycle detection and Mermaid/DOT export", || {
+        let cyc = graph_new()
+        graph_add_edge(cyc, "a", "b")
+        graph_add_edge(cyc, "b", "c")
+        graph_add_edge(cyc, "c", "a")
+        let res = graph_topo_sort(cyc)
+        assert_false(res.ok, "cycle detected")
+        assert_true(res.has_cycle, "has_cycle=true")
+        assert_contains(graph_to_mermaid(cyc), "a --> b", "mermaid")
+        assert_contains(graph_to_dot(cyc), "\"b\" -> \"c\";", "dot")
+    })
+
+    suite_run(s, "text", "")
+}

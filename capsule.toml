@@ -1,0 +1,11 @@
+[capsule]
+name        = "graph"
+version     = "0.1.0"
+description = "Pure-Crush directed graph library (zero capabilities): topological sort, cycle detection, BFS reachability, shortest path, Mermaid & DOT export."
+entry       = "src/graph.crush"
+language    = "crush"
+category    = "library"
+
+[capabilities]
+required = []
+optional = []

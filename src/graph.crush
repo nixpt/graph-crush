@@ -1,0 +1,182 @@
+// ============================================================================
+// graph.crush — Pure-Crush Directed Graph Library (Zero Capabilities)
+// ============================================================================
+// API:
+//   - graph_new(), graph_add_node(g, id), graph_add_edge(g, from, to)
+//   - graph_topo_sort(g)              -> { ok, order, has_cycle }
+//   - graph_reachable(g, start)       -> [String]
+//   - graph_shortest_path(g, src, dst)-> { found, path }
+//   - graph_to_mermaid(g), graph_to_dot(g)
+// ============================================================================
+
+fn g_map_has(m, key) {
+    let ks = collections.keys(m)
+    for i in 0..len(ks) {
+        if ks[i] == key {
+            return true
+        }
+    }
+    return false
+}
+
+fn g_arr_has(arr, val) {
+    for i in 0..len(arr) {
+        if arr[i] == val {
+            return true
+        }
+    }
+    return false
+}
+
+fn graph_new() {
+    return {"adj": {}}
+}
+
+fn graph_add_node(g, id) {
+    let adj = g.adj
+    if not g_map_has(adj, id) {
+        adj[id] = []
+    }
+    return g
+}
+
+fn graph_add_edge(g, from, to) {
+    graph_add_node(g, from)
+    graph_add_node(g, to)
+    let nbrs = g.adj[from]
+    if not g_arr_has(nbrs, to) {
+        nbrs.push(to)
+    }
+    return g
+}
+
+// Kahn's topological sort + cycle detection.
+fn graph_topo_sort(g) {
+    let nodes = collections.keys(g.adj)
+    let indeg = {}
+    for i in 0..len(nodes) {
+        indeg[nodes[i]] = 0
+    }
+    for i in 0..len(nodes) {
+        let u = nodes[i]
+        let nbrs = g.adj[u]
+        for j in 0..len(nbrs) {
+            let v = nbrs[j]
+            indeg[v] = indeg[v] + 1
+        }
+    }
+    let queue = []
+    for i in 0..len(nodes) {
+        let u = nodes[i]
+        if indeg[u] == 0 {
+            queue.push(u)
+        }
+    }
+    let order = []
+    let head = 0
+    while head < len(queue) {
+        let u = queue[head]
+        head = head + 1
+        order.push(u)
+        let nbrs = g.adj[u]
+        for j in 0..len(nbrs) {
+            let v = nbrs[j]
+            indeg[v] = indeg[v] - 1
+            if indeg[v] == 0 {
+                queue.push(v)
+            }
+        }
+    }
+    let has_cycle = len(order) != len(nodes)
+    return {"ok": not has_cycle, "order": order, "has_cycle": has_cycle}
+}
+
+fn graph_reachable(g, start) {
+    if not g_map_has(g.adj, start) {
+        return []
+    }
+    let visited = [start]
+    let head = 0
+    while head < len(visited) {
+        let u = visited[head]
+        head = head + 1
+        let nbrs = g.adj[u]
+        for j in 0..len(nbrs) {
+            let v = nbrs[j]
+            if not g_arr_has(visited, v) {
+                visited.push(v)
+            }
+        }
+    }
+    return visited
+}
+
+fn graph_shortest_path(g, src, dst) {
+    if not g_map_has(g.adj, src) || not g_map_has(g.adj, dst) {
+        return {"found": false, "path": []}
+    }
+    if src == dst {
+        return {"found": true, "path": [src]}
+    }
+    let visited = [src]
+    let parent = {}
+    let head = 0
+    let found = false
+    while head < len(visited) && not found {
+        let u = visited[head]
+        head = head + 1
+        let nbrs = g.adj[u]
+        for j in 0..len(nbrs) {
+            let v = nbrs[j]
+            if not g_arr_has(visited, v) {
+                parent[v] = u
+                visited.push(v)
+                if v == dst {
+                    found = true
+                    break
+                }
+            }
+        }
+    }
+    if not found {
+        return {"found": false, "path": []}
+    }
+    let rev = [dst]
+    let cur = dst
+    while cur != src {
+        cur = parent[cur]
+        rev.push(cur)
+    }
+    return {"found": true, "path": collections.reverse(rev)}
+}
+
+fn graph_to_mermaid(g) {
+    let lines = ["flowchart LR"]
+    let nodes = collections.keys(g.adj)
+    for i in 0..len(nodes) {
+        let u = nodes[i]
+        let nbrs = g.adj[u]
+        if len(nbrs) == 0 {
+            lines.push("  " + u)
+        } else {
+            for j in 0..len(nbrs) {
+                lines.push("  " + u + " --> " + nbrs[j])
+            }
+        }
+    }
+    return str.join(lines, "\n")
+}
+
+fn graph_to_dot(g) {
+    let lines = ["digraph G {"]
+    let nodes = collections.keys(g.adj)
+    for i in 0..len(nodes) {
+        let u = nodes[i]
+        let nbrs = g.adj[u]
+        for j in 0..len(nbrs) {
+            lines.push("  \"" + u + "\" -> \"" + nbrs[j] + "\";")
+        }
+    }
+    lines.push("}")
+    return str.join(lines, "\n")
+}
